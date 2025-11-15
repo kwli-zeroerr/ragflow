@@ -1,0 +1,33 @@
+RAGFlow Backup Manifest
+=======================
+Backup Date: 2025年 11月 14日 星期五 15:36:11 CST
+Backup Location: /home/zeroerr-ai72/ragflow-backup-20251114-152947
+
+Components Backed Up:
+---------------------
+1. MySQL Database
+   - File: mysql/ragflow-mysql.sql
+   - Size: 1.8M
+   - Container: docker-mysql-1
+   - Database: rag_flow
+
+2. MinIO File Storage
+   - Directory: minio/minio-data/
+   - Size: 54M
+   - Volume: docker_minio_data
+
+3. Elasticsearch Knowledge Graph
+   - Index: ragflow_1a54d3c4244e48c7991c7e0f796ca543
+   - Analyzer: elasticsearch/es-analyzer.json
+   - Mapping: elasticsearch/es-mapping.json
+   - Data: elasticsearch/es-data.json (454 documents)
+   - Container: docker-es01-1
+
+4. Configuration Files
+   - service_conf.yaml
+   - .env
+   - service_conf.yaml.template
+
+Restore Instructions:
+---------------------
+See the original backup instructions for restore procedures.

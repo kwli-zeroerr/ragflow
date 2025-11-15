@@ -1,0 +1,1 @@
+"{\"ragflow_1a54d3c4244e48c7991c7e0f796ca543\":{\"settings\":{\"index\":{\"routing\":{\"allocation\":{\"include\":{\"_tier_preference\":\"data_content\"}}},\"number_of_shards\":\"1\",\"number_of_replicas\":\"1\"}}}}"
