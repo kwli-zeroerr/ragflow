@@ -119,131 +119,17 @@ restore_mysql() {
 
 # Convert Elasticsearch search results to bulk format
 convert_es_to_bulk() {
-    print_info Converting Elasticsearch data to bulk format...
+    print_info "Converting Elasticsearch data to bulk format..."
     
     BULK_FILE="$BACKUP_DIR/elasticsearch/es-data-bulk.json"
     > "$BULK_FILE"  # Clear/create file
     
-    # Use Python to properly parse JSON and convert to bulk format
-    INDEX_NAME="${INDEX_NAME}" BULK_FILE="${BULK_FILE}" BACKUP_DIR="${BACKUP_DIR}" python3 << PYCONVERT
-import json
-import sys
-import os
-
-index_name = os.environ.get('INDEX_NAME', 'ragflow_1a54d3c4244e48c7991c7e0f796ca543')
-bulk_file = os.environ.get('BULK_FILE')
-backup_dir = os.environ.get('BACKUP_DIR')
-data_file = os.path.join(backup_dir, 'elasticsearch', 'es-data.json')
-
-try:
-    with open(data_file, 'r', encoding='utf-8') as f, open(bulk_file, 'w', encoding='utf-8') as out:
-        line_count = 0
-        error_count = 0
+    while IFS= read -r line; do
+        # Extract _id from the JSON line using grep and sed
+        _id=$(echo "$line" | grep -o '"_id":"[^"]*"' | sed 's/"_id":"//;s/"//' | head -1)
         
-        for line_num, line in enumerate(f, 1):
-            line = line.strip()
-            if not line:
-                continue
-            
-            try:
-                # Parse the JSON line
-                doc = json.loads(line)
-                
-                # Extract _id and _source
-                doc_id = doc.get('_id', '')
-                source = doc.get('_source', {})
-                
-                if doc_id and source:
-                    # Write action line
-                    action = json.dumps({"index": {"_index": index_name, "_id": doc_id}})
-                    out.write(action + "
-")
-                    
-                    # Write source line (as JSON)
-                    source_json = json.dumps(source, ensure_ascii=False)
-                    out.write(source_json + "
-")
-                    
-                    line_count += 1
-                else:
-                    error_count += 1
-            except json.JSONDecodeError as e:
-                error_count += 1
-                print(f'Error parsing line {line_num}: {e}', file=sys.stderr)
-                continue
-        
-        print(f'Converted {line_count} documents to bulk format')
-        if error_count > 0:
-            print(f'Errors encountered: {error_count}', file=sys.stderr)
-        
-        if line_count == 0:
-            print('Warning: No documents converted!', file=sys.stderr)
-            sys.exit(1)
-except Exception as e:
-    print(f'Fatal error: {e}', file=sys.stderr)
-    sys.exit(1)
-PYCONVERT
-    
-    if [ $? -eq 0 ]; then
-        print_info Bulk file created successfully: $BULK_FILE
-    else
-        print_error Failed to create bulk file
-        exit 1
-    fi
-}"
-bulk_file = "${BULK_FILE}"
-data_file = "${BACKUP_DIR}/elasticsearch/es-data.json"
-
-try:
-    with open(data_file, "r") as f, open(bulk_file, "w") as out:
-        line_count = 0
-        error_count = 0
-        
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            
-            try:
-                # Parse the JSON line
-                doc = json.loads(line)
-                
-                # Extract _id and _source
-                doc_id = doc.get("_id", "")
-                source = doc.get("_source", {})
-                
-                if doc_id and source:
-                    # Write action line
-                    action = json.dumps({"index": {"_index": index_name, "_id": doc_id}})
-                    out.write(action + "\n")
-                    
-                    # Write source line (as JSON)
-                    source_json = json.dumps(source)
-                    out.write(source_json + "\n")
-                    
-                    line_count += 1
-                else:
-                    error_count += 1
-            except json.JSONDecodeError as e:
-                error_count += 1
-                print(f"Error parsing line: {e}", file=sys.stderr)
-                continue
-        
-        print(f"Converted {line_count} documents to bulk format")
-        if error_count > 0:
-            print(f"Errors encountered: {error_count}", file=sys.stderr)
-except Exception as e:
-    print(f"Fatal error: {e}", file=sys.stderr)
-    sys.exit(1)
-PYCONVERT
-    
-    if [ $? -eq 0 ]; then
-        print_info "Bulk file created successfully: $BULK_FILE"
-    else
-        print_error "Failed to create bulk file"
-        exit 1
-    fi
-}$//')
+        # Extract _source JSON (everything after "_source":)
+        _source=$(echo "$line" | sed 's/.*"_source":\(.*\)/\1/' | sed 's/}$//')
         
         if [ -n "$_id" ] && [ -n "$_source" ]; then
             # Write action line
