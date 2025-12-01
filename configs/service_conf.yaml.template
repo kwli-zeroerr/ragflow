@@ -4,23 +4,26 @@ ragflow:
 admin:
   host: ${RAGFLOW_HOST:-0.0.0.0}
   http_port: 9381
-mysql:
-  name: '${MYSQL_DBNAME:-rag_flow}'
-  user: '${MYSQL_USER:-root}'
-  password: '${MYSQL_PASSWORD:-infini_rag_flow}'
-  host: '${MYSQL_HOST:-mysql}'
-  port: 3306
-  max_connections: 900
-  stale_timeout: 300
-  max_allowed_packet: ${MYSQL_MAX_PACKET:-1073741824}
+# MySQL 配置（已禁用，改用共享 PostgreSQL）
+# mysql:
+#   name: '${MYSQL_DBNAME:-rag_flow}'
+#   user: '${MYSQL_USER:-root}'
+#   password: '${MYSQL_PASSWORD:-infini_rag_flow}'
+#   host: '${MYSQL_HOST:-mysql}'
+#   port: 3306
+#   max_connections: 900
+#   stale_timeout: 300
+#   max_allowed_packet: ${MYSQL_MAX_PACKET:-1073741824}
+# MinIO 配置（连接到共享 MinIO）
 minio:
-  user: '${MINIO_USER:-rag_flow}'
-  password: '${MINIO_PASSWORD:-infini_rag_flow}'
-  host: '${MINIO_HOST:-minio}:9000'
+  user: '${MINIO_USER:-minioadmin}'
+  password: '${MINIO_PASSWORD:-zero0000}'
+  host: '${MINIO_HOST:-localhost}:9000'
+# Elasticsearch 配置（连接到共享 Elasticsearch）
 es:
-  hosts: 'http://${ES_HOST:-es01}:9200'
+  hosts: 'http://${ES_HOST:-localhost}:9200'
   username: '${ES_USER:-elastic}'
-  password: '${ELASTIC_PASSWORD:-infini_rag_flow}'
+  password: '${ELASTIC_PASSWORD:-zero0000}'
 os:
   hosts: 'http://${OS_HOST:-opensearch01}:9201'
   username: '${OS_USER:-admin}'
@@ -28,23 +31,26 @@ os:
 infinity:
   uri: '${INFINITY_HOST:-infinity}:23817'
   db_name: 'default_db'
+# Redis 配置（连接到共享 Redis）
 redis:
   db: 1
-  password: '${REDIS_PASSWORD:-infini_rag_flow}'
-  host: '${REDIS_HOST:-redis}:6379'
+  password: '${REDIS_PASSWORD:-zero0000}'  # 共享 Redis 密码
+  host: '${REDIS_HOST:-localhost}:6379'  # 从主机访问
 user_default_llm:
   default_models:
     embedding_model:
       api_key: 'xxx'
       base_url: 'http://${TEI_HOST}:80'
-# postgres:
-#   name: '${POSTGRES_DBNAME:-rag_flow}'
-#   user: '${POSTGRES_USER:-rag_flow}'
-#   password: '${POSTGRES_PASSWORD:-infini_rag_flow}'
-#   host: '${POSTGRES_HOST:-postgres}'
-#   port: 5432
-#   max_connections: 100
-#   stale_timeout: 30
+# PostgreSQL 配置（连接到共享 PostgreSQL，使用 ragflow schema）
+postgres:
+  name: '${POSTGRES_DBNAME:-zeroerr_meta}'
+  user: '${POSTGRES_USER:-zeroerr}'
+  password: '${POSTGRES_PASSWORD:-zero0000}'
+  host: '${POSTGRES_HOST:-localhost}'
+  port: 5432
+  max_connections: 100
+  stale_timeout: 30
+  schema: '${POSTGRES_SCHEMA:-ragflow}'  # 设置 PostgreSQL schema
 # s3:
 #   access_key: 'access_key'
 #   secret_key: 'secret_key'

@@ -319,9 +319,38 @@ class RetryingPooledPostgresqlDatabase(PooledPostgresqlDatabase):
     def __init__(self, *args, **kwargs):
         self.max_retries = kwargs.pop("max_retries", 5)
         self.retry_delay = kwargs.pop("retry_delay", 1)
+        # 支持 schema 配置（用于连接到共享 PostgreSQL 的特定 schema）
+        self.schema = kwargs.pop("schema", None)
         super().__init__(*args, **kwargs)
+    
+    def _set_schema(self):
+        """设置 PostgreSQL search_path 到指定的 schema（直接使用底层连接，避免递归）"""
+        if not self.schema:
+            return
+        try:
+            # 直接使用底层连接设置 search_path，避免通过 execute_sql 造成递归
+            conn = self.connection()
+            if conn:
+                with conn.cursor() as cursor:
+                    cursor.execute(f"SET search_path TO {self.schema}, public")
+                    conn.commit()
+                logging.debug(f"PostgreSQL search_path set to schema: {self.schema}")
+        except Exception as e:
+            logging.warning(f"Failed to set search_path to {self.schema}: {e}")
+    
+    def connect(self, reuse_if_open=True):
+        """连接数据库并设置 schema"""
+        result = super().connect(reuse_if_open=reuse_if_open)
+        if not reuse_if_open or not self.is_connection_usable():
+            self._set_schema()
+        return result
 
     def execute_sql(self, sql, params=None, commit=True):
+        # 确保每次执行 SQL 前都设置 search_path（连接池可能重用连接，search_path 可能被重置）
+        # 注意：只有当 SQL 不是 SET search_path 时才设置，避免重复设置
+        if self.schema and not sql.strip().upper().startswith('SET SEARCH_PATH'):
+            self._set_schema()
+        
         for attempt in range(self.max_retries + 1):
             try:
                 return super().execute_sql(sql, params, commit)
@@ -356,10 +385,13 @@ class RetryingPooledPostgresqlDatabase(PooledPostgresqlDatabase):
             pass
         try:
             self.connect()
+            # 重连后重新设置 schema
+            self._set_schema()
         except Exception as e:
             logging.error(f"Failed to reconnect to PostgreSQL: {e}")
             time.sleep(0.1)
             self.connect()
+            self._set_schema()
 
     def begin(self):
         for attempt in range(self.max_retries + 1):
@@ -401,12 +433,17 @@ class BaseDataBase:
             'max_retries': 5,
             'retry_delay': 1,
         }
+        # 从配置中提取 schema（如果存在，用于 PostgreSQL）
+        schema = database_config.pop("schema", None)
+        if schema and settings.DATABASE_TYPE.upper() == "POSTGRES":
+            pool_config['schema'] = schema
+        
         database_config.update(pool_config)
         self.database_connection = PooledDatabase[settings.DATABASE_TYPE.upper()].value(
             db_name, **database_config
         )
         # self.database_connection = PooledDatabase[settings.DATABASE_TYPE.upper()].value(db_name, **database_config)
-        logging.info("init database on cluster mode successfully")
+        logging.info(f"init database on cluster mode successfully (type: {settings.DATABASE_TYPE}, schema: {schema or 'default'})")
 
 
 def with_retry(max_retries=3, retry_delay=1.0):
